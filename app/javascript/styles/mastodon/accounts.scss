@@ -1,5 +1,6 @@
 @use 'sass:color';
 @use 'variables' as *;
+@use 'mixins';
 
 .card {
   & > a {
@@ -185,28 +186,29 @@
   &--under-tabs {
     border-radius: 0 0 4px 4px;
   }
-
-  &--flexible {
-    box-sizing: border-box;
-    min-height: 100%;
-  }
 }
 
 .information-badge,
 .simple_form .overridden,
 .simple_form .recommended,
 .simple_form .not_recommended {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
   padding: 4px 6px;
+  gap: 4px;
   cursor: default;
   border-radius: 4px;
   font-size: 12px;
   line-height: 12px;
   font-weight: bold;
   color: var(--color-text-primary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow: hidden;
+  @include mixins.text-ellipsis;
+
+  .icon {
+    width: 12px !important;
+    height: 12px !important;
+    margin: 0 !important;
+  }
 }
 
 .information-badge,
@@ -258,10 +260,6 @@
     .warning-hint {
       font-weight: normal !important;
     }
-  }
-
-  &__body {
-    margin-top: 10px;
   }
 }
 

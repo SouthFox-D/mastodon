@@ -4,22 +4,18 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import classNames from 'classnames';
 
-import { DotsThreeIcon, ShareNetworkIcon, ShareFatIcon, SmileyIcon } from '@phosphor-icons/react';
+import { DotsThreeIcon, SmileyIcon } from '@phosphor-icons/react';
 
-import {
-  addReaction,
-  statusInteraction,
-} from '@/mastodon/actions/interactions';
+import { addReaction } from '@/mastodon/actions/interactions';
 import { fetchStatus } from '@/mastodon/actions/statuses';
 import type { OnEmojiPick } from '@/mastodon/components/emoji/picker';
 import { emojiToString } from '@/mastodon/components/emoji/picker';
 import { EmojiPickerTrigger } from '@/mastodon/components/emoji/picker_trigger';
 import { useCurrentAccountId } from '@/mastodon/hooks/useAccountId';
 import { useDismissible } from '@/mastodon/hooks/useDismissible';
-import { useAccountStatus } from '@/mastodon/hooks/useStatus';
-import { maxReactions, quickBoosting } from '@/mastodon/initial_state';
+import { useAccountStatus, useStatus } from '@/mastodon/hooks/useStatus';
+import { quickBoosting, maxReactions } from '@/mastodon/initial_state';
 import type { AccountStatusShape, StatusShape } from '@/mastodon/models/status';
-
 import {
   useAppDispatch,
   useAppSelector,
@@ -36,6 +32,7 @@ import {
   LegacyDropdownMenuItems,
 } from '../menu';
 import { Popover } from '../popover';
+import { ShareIconButton } from '../share_button';
 
 import {
   useStatusContext,
@@ -47,7 +44,6 @@ import {
   StatusLikeBurstIcon,
 } from './like_burst_icon';
 import classes from './styles.module.scss';
-import { getStatusContent } from './utils';
 
 interface StatusActionBarProps {
   statusId: string;
@@ -64,46 +60,14 @@ export const StatusActionBar: React.FC<StatusActionBarProps> = ({
 }) => {
   const status = useAccountStatus(statusId);
   const reblogStatus = useAccountStatus(reblogId);
-  const { contextType } = useStatusContext();
-  const statusUrl = status?.url ?? status?.uri;
-
-  // Actions
-  const dispatch = useAppDispatch();
-  const handleShareClick = useCallback(() => {
-    if (!statusUrl) {
-      return;
-    }
-
-    // We need to make this partial as by default share always is set, despite not being supported in FF.
-    const nav = navigator as Partial<Pick<Navigator, 'share'>> &
-      Pick<Navigator, 'clipboard'>;
-
-    if (nav.share) {
-      const statusContentHtml =
-        status?.translation?.contentHtml ?? status?.contentHtml;
-      const statusContent = getStatusContent(statusContentHtml ?? '');
-
-      void nav.share({
-        text: statusContent,
-        url: statusUrl,
-      });
-    } else {
-      dispatch(statusInteraction({ statusId, intent: 'copy', contextType }));
-    }
-  }, [
-    contextType,
-    status?.contentHtml,
-    status?.translation?.contentHtml,
-    dispatch,
-    statusId,
-    statusUrl,
-  ]);
 
   const { reply, like, bookmark } = useStatusIcons(statusId);
 
   const currentAccountId = useCurrentAccountId();
 
   const [likeBurst, setLikeBurst] = useState(false);
+
+  const dispatch = useAppDispatch();
 
   const handleLikeClick = useCallback(
     (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -188,14 +152,11 @@ export const StatusActionBar: React.FC<StatusActionBarProps> = ({
       </ToggleButton>
 
       {isPublic && (
-        <IconButton
+        <ShareIconButton
           size='sm'
           variant='ghost'
-          icon={ShareNetworkIcon}
-          onClick={handleShareClick}
-        >
-          <FormattedMessage id='status.share' defaultMessage='Share' />
-        </IconButton>
+          value={status.url ?? status.uri}
+        />
       )}
 
       <ToggleIconButton
@@ -258,9 +219,23 @@ export const StatusReblogButton: React.FC<{
     [boost],
   );
 
-  const preventMenuOpenOnShiftClick = useCallback((e?: React.MouseEvent) => {
-    return !e?.shiftKey;
-  }, []);
+  const dispatch = useAppDispatch();
+  const quoteApproval = useStatus(statusId)?.quote_approval;
+
+  const handleMenuOpen = useCallback(
+    (e?: React.MouseEvent) => {
+      // Public and hashtag streams do not send personalized quote policies,
+      // so posts from these streams have `quote_approval` set to `null`.
+      // So we fetch the post again to know if it can be quoted.
+      if (!e?.shiftKey && quoteApproval === null) {
+        dispatch(
+          fetchStatus(statusId, { forceFetch: true, alsoFetchContext: false }),
+        );
+      }
+      return !e?.shiftKey;
+    },
+    [dispatch, quoteApproval, statusId],
+  );
 
   if (quickBoosting) {
     return (
@@ -284,7 +259,7 @@ export const StatusReblogButton: React.FC<{
   }
 
   return (
-    <Menu onOpen={preventMenuOpenOnShiftClick}>
+    <Menu onOpen={handleMenuOpen}>
       <MenuTrigger
         as={ToggleButton}
         size='sm'
@@ -482,7 +457,6 @@ const QuoteHintTooltip: React.FC<{
             size='sm'
             clipPadding
             onClick={dismiss}
-            className={classes.button}
           >
             <FormattedMessage
               id='remove_quote_hint.button_label'

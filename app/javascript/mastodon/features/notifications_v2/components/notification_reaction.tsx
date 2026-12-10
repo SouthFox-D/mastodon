@@ -1,7 +1,7 @@
 import { FormattedMessage } from 'react-intl';
 
+import type { NotificationGroupReaction } from '@/mastodon/models/notification_group';
 import MoodIcon from '@/material-icons/400-24px/mood.svg?react';
-import type { NotificationGroupReaction } from 'flavours/glitch/models/notification_group';
 
 import type { LabelRenderer } from './notification_group_with_status';
 import { NotificationGroupWithStatus } from './notification_group_with_status';
